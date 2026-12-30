@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Minecraft Komut AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme:dark; --text:#eaf3ee; --muted:#93a89d; --em:#3ddc84; --gold:#ffc247; --line:rgba(255,255,255,.1); --field:rgba(3,12,9,.65);
+    --sans:Inter,system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'JetBrains Mono',Consolas,monospace; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { min-height:100vh; padding:40px 16px 64px; color:var(--text); font:15px/1.55 var(--sans); background-color:#07130f;
+    background-image:radial-gradient(ellipse 80% 50% at 50% 0,rgba(61,220,132,.2),transparent),radial-gradient(circle at 90% 85%,rgba(255,194,71,.1),transparent 40%),
+      linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);
+    background-size:100% 100%,100% 100%,32px 32px,32px 32px; background-attachment:fixed; }
+  .container { max-width:880px; margin:0 auto; }
+  header { text-align:center; margin-bottom:28px; }
+  h1 { font:clamp(18px,5vw,28px)/1.6 'Press Start 2P',var(--mono); color:var(--em); text-shadow:3px 3px 0 #02100a; }
+  h1 span { color:var(--gold); }
+  header p { color:var(--muted); }
+  .panel { background:rgba(19,39,31,.72); border:1px solid var(--line); border-radius:16px; padding:24px; backdrop-filter:blur(14px); box-shadow:0 24px 60px rgba(0,0,0,.35); }
+  label { display:block; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:6px; }
+  .field { margin-bottom:18px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:end; }
+  input, select, textarea { width:100%; min-height:46px; padding:11px 13px; background:var(--field); border:1px solid var(--line); border-radius:10px; color:var(--text); font:15px var(--sans); }
+  #apiKey, #version { font-family:var(--mono); }
+  textarea { min-height:104px; resize:vertical; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--em); box-shadow:0 0 0 3px rgba(61,220,132,.2); }
+  .key { position:relative; }
+  .key input { padding-right:88px; }
+  #toggleKey { position:absolute; right:6px; top:6px; height:34px; padding:0 12px; background:rgba(255,255,255,.08); border:0; border-radius:7px; color:var(--text); font:600 12px var(--sans); cursor:pointer; }
+  button:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+  #sendBtn { width:100%; display:flex; justify-content:center; align-items:center; gap:10px; padding:15px; border:0; border-radius:10px; background:var(--em); box-shadow:0 4px 0 #17814a; color:#04170d; font:700 16px var(--sans); cursor:pointer; transition:transform .1s,filter .15s,box-shadow .1s; }
+  #sendBtn:hover:not(:disabled) { filter:brightness(1.1); transform:translateY(-1px); box-shadow:0 5px 0 #17814a; }
+  #sendBtn:active:not(:disabled) { transform:translateY(4px); box-shadow:none; }
+  #sendBtn:disabled { opacity:.75; cursor:wait; }
+  #sendBtn:disabled::before { content:""; width:16px; height:16px; border:3px solid #04170d; border-right-color:transparent; border-radius:50%; animation:spin .7s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #examples { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin:20px 0; }
+  .example { padding:9px 15px; border:1px solid var(--line); border-radius:999px; background:rgba(255,255,255,.05); color:var(--text); font:500 13px var(--sans); cursor:pointer; transition:.15s; }
+  .example::before { content:attr(data-icon); margin-right:7px; }
+  .example:hover { border-color:var(--gold); background:rgba(255,194,71,.12); transform:translateY(-2px); }
+  h3 { color:var(--em); font-size:16px; margin:22px 0 8px; }
+  .box { background:rgba(19,39,31,.82); border:1px solid var(--line); border-left:3px solid var(--em); border-radius:12px; padding:16px; margin-top:12px; overflow-wrap:anywhere; }
+  .box li + li { margin-top:6px; }
+  .meta { color:var(--muted); font-size:13px; }
+  .command { font:14px/1.6 var(--mono); color:var(--gold); background:#030c09; border-radius:8px; padding:13px; margin:10px 0; white-space:pre-wrap; word-break:break-all; }
+  .box button { padding:7px 16px; margin-bottom:10px; border:1px solid var(--gold); border-radius:8px; background:transparent; color:var(--gold); font:600 13px var(--sans); cursor:pointer; }
+  .box button:hover { background:var(--gold); color:#1d1403; }
+  .error { border-color:rgba(255,107,107,.5); border-left-color:#ff6b6b; color:#ffb3b3; }
+  @media (max-width:520px) { body { padding:24px 12px 40px; } .panel { padding:18px; } .row { grid-template-columns:1fr; } }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+  .layout { display:grid; grid-template-columns:160px minmax(0,1fr); gap:16px; align-items:start; }
+  .side { display:flex; flex-direction:column; gap:8px; position:sticky; top:16px; }
+  .mode, #askBtn, #clearBtn { padding:12px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.05); color:var(--text); font:600 14px var(--sans); cursor:pointer; }
+  .mode[aria-pressed="true"], #askBtn { background:var(--em); border-color:var(--em); color:#04170d; }
+  .settings { margin-bottom:16px; padding-bottom:6px; }
+  [hidden] { display:none !important; }
+  #chat { max-height:55vh; overflow-y:auto; margin-bottom:16px; }
+  #chat .box { white-space:pre-wrap; }
+  #chat .user { border-left-color:var(--gold); }
+  .actions { display:flex; gap:8px; margin-top:12px; }
+  #askBtn { flex:1; }
+  #askBtn:disabled, #clearBtn:disabled { opacity:.6; cursor:wait; }
+  @media (max-width:640px) { .layout { grid-template-columns:1fr; } .side { flex-direction:row; position:static; } .mode { flex:1; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>MINECRAFT <span>KOMUT AI</span></h1>
+    <p>Ne istediğini yaz, komutunu al.</p>
+  </header>
+
+  <div class="layout">
+  <nav class="side" aria-label="Mod seçimi">
+    <button type="button" class="mode" data-mode="commandMode" aria-pressed="true">Komut modu</button>
+    <button type="button" class="mode" data-mode="askMode" aria-pressed="false">Soru modu</button>
+  </nav>
+  <div class="content">
+  <section class="panel settings">
+  <div class="field">
+    <label for="apiKey">🔑 Gemini API anahtarı</label>
+    <div class="key">
+      <input type="password" id="apiKey" placeholder="API anahtarını buraya gir" autocomplete="off">
+      <button type="button" id="toggleKey" aria-pressed="false">Göster</button>
+    </div>
+  </div>
+
+  <div class="row field">
+    <div>
+      <label for="edition">Oyun sürümü</label>
+      <select id="edition">
+        <option value="Java Edition">Java Edition</option>
+        <option value="Bedrock Edition">Bedrock Edition (telefon, konsol, Windows)</option>
+      </select>
+    </div>
+    <div>
+      <label for="version">Sürüm numarası (isteğe bağlı)</label>
+      <input id="version" placeholder="Oyunun ana menüsünde yazar">
+    </div>
+  </div>
+  </section>
+  <div id="commandMode">
+  <main class="panel">
+  <div class="field">
+    <label for="userInput">Ne yapmak istiyorsun?</label>
+    <textarea id="userInput" placeholder="Örn: Oyuncuyu 10 blok yukarı ışınla"></textarea>
+  </div>
+  <button id="sendBtn">Komutu oluştur</button>
+  </main>
+
+  <div id="examples">
+    <button class="example" data-text="Yakınımdaki tüm zombileri öldür" data-icon="🧟">Zombi öldür</button>
+    <button class="example" data-text="Bana 64 elmas ver" data-icon="💎">Elmas ver</button>
+    <button class="example" data-text="Gündüz yap ve yağmuru durdur" data-icon="⛅">Hava durumu</button>
+    <button class="example" data-text="Her 5 saniyede bir yanıma yıldırım düşür" data-icon="⚡">Yıldırım döngüsü</button>
+    <button class="example" data-text="Basınç plakasıyla açılan kapı yap" data-icon="🔴">Redstone devre</button>
+  </div>
+
+  <div id="result" aria-live="polite"></div>
+  </div>
+  <section id="askMode" class="panel" hidden>
+    <div id="chat" aria-live="polite"><p class="meta">Minecraft komutları hakkında soru sor. Örn: “execute komutu ne işe yarar?”</p></div>
+    <label for="question">Sorun</label>
+    <textarea id="question" placeholder="Sorunu yaz"></textarea>
+    <div class="actions">
+      <button type="button" id="askBtn">Sor</button>
+      <button type="button" id="clearBtn">Sohbeti temizle</button>
+    </div>
+  </section>
+  </div>
+  </div>
+</div>
+
+<script>
+const MODEL = 'gemini-3.8-flash';
+
+const SYSTEM_PROMPT = `Sen bir Minecraft komut ve redstone uzmanısın. Kullanıcıya Türkçe cevap ver.
+Yalnızca belirtilen sürümün (Java veya Bedrock) söz dizimini kullan. Sürüm numarası verildiyse ona uy (gamerule ve öğe adları sürüme göre değişebilir). Emin olmadığın şeyi uyarılar alanında belirt, komut uydurma.
+
+Kurallar:
+- İstek birden fazla komut gerektiriyorsa her birini komutlar dizisine ayrı ekle.
+- Komut gerekmiyorsa (ör. basınç plakasıyla kapı açma) komutlar boş dizi olsun, yapımı adimlar alanında anlat.
+- Çoğu komut hem sohbette hem komut bloğunda çalışır. "sohbet" ya da "komut_blogu" değerini yalnızca gerçekten tek yerde işe yarıyorsa kullan.
+- Komut bloğunda @p bloğa en yakın oyuncudur; sohbette yazan oyuncuya göre düzenle.
+- Tekrarlanan işlerde blok ayarlarını yaz. Bedrock'ta komut bloğunun tick gecikmesi vardır. Java'da yoktur; redstone saati veya veri paketi ile /schedule kullan.
+- Gerekli hile izni veya operatör yetkisini uyarılar alanında belirt.
+
+Yalnızca şu yapıda JSON döndür:
+{"komutlar":[{"komut":"","yer":"her_ikisi | sohbet | komut_blogu","blok_ayari":"komut bloğu gerekmiyorsa boş","aciklama":""}],"adimlar":[""],"uyarilar":[""]}`;
+
+const $ = id => document.getElementById(id);
+const PLACES = { her_ikisi: 'Sohbet ve komut bloğu', sohbet: 'Sadece sohbet', komut_blogu: 'Sadece komut bloğu' };
+
+// textContent kullanıldığı için model çıktısı HTML olarak çalışmaz
+function add(parent, tag, text = '', className = '') {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if (className) el.className = className;
+  parent.appendChild(el);
+  return el;
+}
+
+function showMessage(text, isError) {
+  $('result').replaceChildren();
+  add($('result'), 'div', text, isError ? 'box error' : 'box');
+}
+
+async function copyText(text, button) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = add(document.body, 'textarea');
+    area.value = text;
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    if (!ok) { button.textContent = 'Kopyalanamadı, elle seç'; return; }
+  }
+  button.textContent = 'Kopyalandı';
+  setTimeout(() => button.textContent = 'Kopyala', 1500);
+}
+
+function addList(title, items, tag) {
+  if (!Array.isArray(items)) return;
+  const filled = items.filter(Boolean);
+  if (!filled.length) return;
+  add($('result'), 'h3', title);
+  const list = add($('result'), tag, '', 'box');
+  list.style.paddingLeft = '32px';
+  filled.forEach(item => add(list, 'li', item));
+}
+
+function displayResult(data) {
+  const commands = (Array.isArray(data.komutlar) ? data.komutlar : []).filter(c => c && c.komut);
+  const steps = Array.isArray(data.adimlar) ? data.adimlar.filter(Boolean) : [];
+  if (!commands.length && !steps.length) throw new Error('Yanıtta komut veya adım yok. İsteği biraz daha ayrıntılı yaz.');
+
+  $('result').replaceChildren();
+  commands.forEach((c, i) => {
+    const box = add($('result'), 'div', '', 'box');
+    add(box, 'div', `Komut ${i + 1}: ${PLACES[c.yer] || 'Kullanım yeri belirtilmedi'}`, 'meta');
+    add(box, 'pre', c.komut, 'command');
+    const button = add(box, 'button', 'Kopyala');
+    button.onclick = () => copyText(c.komut, button);
+    if (c.blok_ayari) add(box, 'div', 'Komut bloğu ayarı: ' + c.blok_ayari);
+    if (c.aciklama) add(box, 'div', c.aciklama);
+  });
+  addList('Kurulum adımları', steps, 'ol');
+  addList('Dikkat et', data.uyarilar, 'ul');
+}
+
+async function getCommand() {
+  const sendBtn = $('sendBtn');
+  if (sendBtn.disabled) return;
+
+  const apiKey = $('apiKey').value.trim();
+  const userInput = $('userInput').value.trim();
+  if (!apiKey) return showMessage('Gemini API anahtarını gir.', true);
+  if (!/^[\x21-\x7E]{1,200}$/.test(apiKey)) return showMessage('API anahtarı kutusunda anahtar olmayan bir metin var. Kutuyu tamamen sil ve yalnızca anahtarı yapıştır.', true);
+  if (!userInput) return showMessage('Ne yapmak istediğini yaz.', true);
+
+  const request = `Sürüm: ${$('edition').value} ${$('version').value.trim()}\nİstek: ${userInput}`;
+  sendBtn.disabled = true;
+  showMessage('Komut oluşturuluyor...');
+
+  try {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents: [{ role: 'user', parts: [{ text: request }] }],
+        generationConfig: {
+          maxOutputTokens: 4096,
+          responseMimeType: 'application/json',
+          thinkingConfig: { thinkingLevel: 'low' }
+        }
+      })
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error?.message || 'API hatası: ' + response.status);
+    }
+
+    const data = await response.json();
+    const candidate = data.candidates?.[0];
+    if (candidate?.finishReason === 'MAX_TOKENS') throw new Error('Yanıt yarıda kesildi. İsteği parçalara böl.');
+    const text = (candidate?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+
+    let parsed;
+    try { parsed = JSON.parse(text); }
+    catch { throw new Error('Geçersiz yanıt alındı. Tekrar dene.'); }
+    displayResult(parsed || {});
+  } catch (err) {
+    showMessage('Hata: ' + err.message, true);
+  } finally {
+    sendBtn.disabled = false;
+  }
+}
+
+$('sendBtn').addEventListener('click', getCommand);
+$('userInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); getCommand(); }
+});
+$('examples').addEventListener('click', e => {
+  if (!e.target.dataset.text) return;
+  $('userInput').value = e.target.dataset.text;
+  $('userInput').focus();
+});
+</script>
+<script>
+// Yalnızca arayüz: API anahtarını göster / gizle
+document.getElementById('toggleKey').addEventListener('click', e => {
+  const input = document.getElementById('apiKey');
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  e.target.textContent = show ? 'Gizle' : 'Göster';
+  e.target.setAttribute('aria-pressed', show);
+});
+</script>
+<script>
+// Mod değiştirme ve soru modu
+const ASK_PROMPT = `Sen Minecraft komutları hakkında bilgi veren bir yardımcısın. Türkçe, kısa ve anlaşılır cevap ver.
+Belirtilen sürümün (Java veya Bedrock) söz dizimini kullan. Emin değilsen bunu açıkça söyle, komut uydurma.
+Markdown kullanma, düz metin yaz. Konu Minecraft değilse kibarca yalnızca Minecraft sorularını cevapladığını söyle.`;
+let history = [];
+
+document.querySelectorAll('.mode').forEach(button => button.addEventListener('click', () => {
+  document.querySelectorAll('.mode').forEach(other => {
+    other.setAttribute('aria-pressed', other === button);
+    $(other.dataset.mode).hidden = other !== button;
+  });
+}));
+
+async function askQuestion() {
+  if ($('askBtn').disabled) return;
+  const apiKey = $('apiKey').value.trim();
+  const question = $('question').value.trim();
+  if (!question) return;
+
+  const bubble = text => {
+    const el = add($('chat'), 'div', text, 'box');
+    $('chat').scrollTop = $('chat').scrollHeight;
+    return el;
+  };
+  if (!/^[\x21-\x7E]{1,200}$/.test(apiKey)) {
+    bubble('Üstteki kutuya geçerli bir Gemini API anahtarı gir.').classList.add('error');
+    return;
+  }
+
+  bubble(question).classList.add('user');
+  const answer = bubble('Cevap hazırlanıyor...');
+  const turn = { role: 'user', parts: [{ text: `Sürüm: ${$('edition').value} ${$('version').value.trim()}\nSoru: ${question}` }] };
+  $('askBtn').disabled = $('clearBtn').disabled = true;
+
+  try {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: ASK_PROMPT }] },
+        contents: [...history, turn],
+        generationConfig: { maxOutputTokens: 4096, thinkingConfig: { thinkingLevel: 'low' } }
+      })
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error?.message || 'API hatası: ' + response.status);
+    }
+    const data = await response.json();
+    const text = (data.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+    if (!text) throw new Error('Boş yanıt alındı. Tekrar dene.');
+    answer.textContent = text;
+    history = [...history, turn, { role: 'model', parts: [{ text }] }].slice(-10);
+    $('question').value = '';
+  } catch (err) {
+    answer.textContent = 'Hata: ' + err.message;
+    answer.classList.add('error');
+  } finally {
+    $('askBtn').disabled = $('clearBtn').disabled = false;
+  }
+}
+
+$('askBtn').addEventListener('click', askQuestion);
+$('question').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); askQuestion(); }
+});
+$('clearBtn').addEventListener('click', () => { history = []; $('chat').replaceChildren(); });
+</script>
+</body>
+</html>
